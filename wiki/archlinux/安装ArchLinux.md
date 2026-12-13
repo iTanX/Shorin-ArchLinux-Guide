@@ -25,7 +25,7 @@
 
 - Linux 目录结构
 
-   Linux 的目录是由 `/` 左斜杠开头的树状结构，所以 `/` 被称为根目录（root 目录）。例如 `/home` 就是根目录下的 home 目录，`/home/shorin` 就是根目录下的 home 目录里面的 shorin 目录。
+   Linux 的目录是由 `/` 左斜杠开头的树状结构，所以 `/` 被称为根目录（root）。例如 `/home` 就是根目录下的 home 目录，`/home/shorin` 就是根目录下的 home 目录里面的 shorin 目录。
 
 - 挂载
 
@@ -549,7 +549,7 @@ passwd
 
 这是 UEFI 引导的安装方式，如果你是 BIOS 设备请看 ArchWiki 的 GRUB 页面。
 
-就像前面[重要概念讲解](#重要概念讲解)部分说的那样，根据 ESP 挂载点和个人需求的不同，Bootloader 的选择也会不同。这里安装最常用的 `grub`，采用的是"ESP 挂载点为 `/efi` 且 `grub` 装进 ESP"的方案。
+就像前面[重要概念讲解](#重要概念讲解)部分说的那样，根据 ESP 挂载点和个人需求的不同，Bootloader 的选择也会不同。这里安装最常用的 `grub`，采用的是"ESP 挂载点为 `/efi` 的方案。
 
 1. 安装必要的软件包
 
@@ -577,7 +577,7 @@ passwd
 
    >`--bootloader-id` 取一个启动项名字；
 
-   上面这段命令在 `/efi/EFI/ARCH` 目录生成 `grubx64.efi` 文件，同时在主板的存储芯片（NVRAM）中生成对应的启动项。
+   上面这段命令在 `/efi/EFI/ARCH` 目录生成 `grubx64.efi` 文件，把 grub 安装到了 `/boot/grub`，同时在主板的存储芯片（NVRAM）中生成对应的启动项。
 
 3. 可选：安装回退引导
 
@@ -653,11 +653,11 @@ passwd
    通常环境变量会存储在 `/boot/grub/grubenv` 中，这与`启动项记忆`等实用功能相关，但 Btrfs 文件系统的特殊性导致了写入异常。从 GRUB 2.14 版本开始，可以初始化 Btrfs Header 中的部分区域用于 `grubenv` 相关功能。
    
    ```
-   grub-editenv - set ok=1
+   grub-set-default 0
    
-   # grub-editenv 编辑 grubenv
-   # 短横杠代表 /boot/grub/grubenv 
-   # set ok=1 这里随意写了点东西初始化环境快
+   # grub-set-default 设置默认启动项，写入 /boot/grub/grubenv 的 saved_entry
+   # 0 代表菜单第一项（从 0 开始数），也可以写菜单项标题
+   # 第一次写入 grubenv 时会顺带初始化 Btrfs 环境块
    ```
 
    可以使用如下命令验证
@@ -668,16 +668,14 @@ passwd
    应该会看到类似下面这样的输出
    ```
    env_block=512+1
-   ok=1
+   saved_entry=0
    ```
-
-   > 注意，如果你使用 LVM、RAID 或 encryption 则不适用这个方法
 
 ### ZRAM
 
 > [zswap - ArchWiki](https://wiki.archlinux.org/title/Zswap) | [zram - ArchWiki](https://wiki.archlinux.org/title/Zram)
 
-ZRAM 将内存的部分空间用作交换空间，如果你没有配置 Swap，请一定配置 ZRAM。
+ZRAM 将内存的部分空间用作交换空间。整理内存中的闲置数据，提高运行速度，扩大可用内存。如果你没有配置 Swap，请一定配置 ZRAM。
 
 1. 安装 zram-generator
 
@@ -693,11 +691,11 @@ ZRAM 将内存的部分空间用作交换空间，如果你没有配置 Swap，�
 
    ```ini
    [zram0]
-   zram-size = ram
+   zram-size = ram/2
    compression-algorithm = zstd
    ```
 
-   `zram-size` 设置最多存储多少数据，注意这里设置的是压缩之前的大小。
+   `zram-size = ram/2` 设置 ZRAM 的大小是内存的一半，可以根据自己实际的内存大小做调整，内存过小的机器可以酌情调大，内存过大的机器可以调小。这里的大小指是压缩前的数据大小，压缩后实际占用比这个数小很多。一台 16G 内存的电脑，设置 8G 的 ZRAM，可能实际占 3.5G 左右。
 
    `compression-algorithm` 设置使用 zstd 算法。
 
@@ -865,7 +863,7 @@ cmatrix -r
 
 2. 给 AI 指令进行系统安装
 
-   >因为 Live 环境没有中文输入法，只能用英文和 AI 交流，输入一些简单的短语就行，实在不懂的话让豆包帮忙翻译。
+   因为 Live 环境没有中文输入法，只能用英文和 AI 交流，输入一些简单的短语就行，实在不懂的话让豆包帮忙翻译。
 
    以下是一个最小化的提示词示例，注意把 root 密码改成你自己的：
 
@@ -874,14 +872,14 @@ cmatrix -r
 
    # 我们现在在 archiso 的 live 环境里。首先扩大 cowspace 的大小，然后自动安装 archlinux。Root 密码设置为 shorin。
    ```
-   > 无论你怎么写提示词，都必须先告诉 AI 现在在 Arch Linux 的 Live 环境中，然后第一件事情必须是增加 cowspace 大小，否则运行空间会不够用。
+   无论你怎么写提示词，都必须先告诉 AI 现在在 Arch Linux 的 Live 环境中，然后第一件事情必须是增加 cowspace 大小，否则运行空间会不够用。
 
-   你也可以带上更具体的需求，不过更推荐的用法是让 AI 按照这篇文档进行安装。OpenCode 自带了网络搜索和网页爬取工具：
+   你也可以带上更具体的需求，不过我更推荐的用法是让 AI 按照这篇文档进行安装。OpenCode 自带了网络搜索和网页爬取工具：
 
    ```text
    We are in the archiso live. First, increase the cowspace size. Then install archlinux following the guide from github.com/SHORiN-KiWATA/Shorin-ArchLinux-Guide.
    ```
-   此时 AI 会根据文档的步骤向你确认一系列事情。
+   此时 AI 会根据这篇文档的步骤向你确认一系列事情。
 
 3. 重启
 
